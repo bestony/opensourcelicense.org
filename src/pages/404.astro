@@ -1,12 +1,64 @@
 ---
 import Layout from "@/layouts/main.astro";
+import { DEFAULT_LOCALE, LOCALE_META, LOCALES } from "@/domain/locales";
+import { createTranslator, localizedPath } from "@/lib/i18n";
 import { pageContext } from "@/lib/page";
 
-const { t, href } = pageContext("en");
+const { t, href } = pageContext(DEFAULT_LOCALE);
+const ui = pageContext(DEFAULT_LOCALE).cat.raw.ui;
+// One static 404.html serves every locale, so carry each locale's strings and
+// let the page localize itself from the URL. Without this the English page
+// stays English for all 42 locales.
+const copy = Object.fromEntries(
+  LOCALES.map((locale) => {
+    const tr = createTranslator(ui, locale);
+    const meta = LOCALE_META[locale];
+    return [
+      locale,
+      {
+        title: tr("notfound.title"),
+        body: tr("notfound.body"),
+        licenses: tr("nav.licenses"),
+        siteName: tr("site.name"),
+        href: localizedPath(locale, "/licenses"),
+        tag: meta.tag,
+        dir: meta.dir,
+      },
+    ];
+  }),
+);
 ---
 
 <Layout title={t("notfound.title")} noindex>
-  <h1 class="term-heading mb-4 text-4xl text-primary">404 · {t("notfound.title")}</h1>
-  <p class="mb-4">{t("notfound.body")}</p>
-  <a href={href("/licenses")}>{t("nav.licenses")} →</a>
+  <h1 id="notfound-title" class="term-heading mb-4 text-4xl text-primary">404 · {t("notfound.title")}</h1>
+  <p id="notfound-body" class="mb-4">{t("notfound.body")}</p>
+  <a id="notfound-licenses" href={href("/licenses")}>{t("nav.licenses")} →</a>
+  <script is:inline type="application/json" id="notfound-copy" set:html={JSON.stringify(copy)} />
 </Layout>
+
+<script>
+  import { localeFromPathname } from "@/domain/locales";
+
+  const applyLocale = () => {
+    const data = document.getElementById("notfound-copy");
+    if (!data?.textContent) return;
+    const copy = JSON.parse(data.textContent);
+    const c = copy[localeFromPathname(window.location.pathname)];
+    if (!c) return;
+    document.documentElement.lang = c.tag;
+    document.documentElement.dir = c.dir;
+    const title = document.getElementById("notfound-title");
+    if (title) title.textContent = `404 · ${c.title}`;
+    const body = document.getElementById("notfound-body");
+    if (body) body.textContent = c.body;
+    const link = document.getElementById("notfound-licenses");
+    if (link instanceof HTMLAnchorElement) {
+      link.href = c.href;
+      link.textContent = `${c.licenses} →`;
+    }
+    document.title = `${c.title} · ${c.siteName}`;
+  };
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", applyLocale);
+  else applyLocale();
+</script>

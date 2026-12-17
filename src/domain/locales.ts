@@ -131,6 +131,12 @@ export function isLocale(value: string | undefined): value is Locale {
   return !!value && (LOCALES as readonly string[]).includes(value);
 }
 
+/** Locale named by the first path segment, or the default locale when it is not one. */
+export function localeFromPathname(pathname: string): Locale {
+  const first = pathname.split("/").find((part) => part.length > 0);
+  return isLocale(first) ? first : DEFAULT_LOCALE;
+}
+
 /** Best supported locale for a browser language list, or undefined. */
 export function matchLocale(languages: readonly string[]): Locale | undefined {
   for (const raw of languages) {
